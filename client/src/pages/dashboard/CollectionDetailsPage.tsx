@@ -329,11 +329,11 @@ export const CollectionDetailsPage: React.FC = () => {
         </Card>
       </div>
 
-      <Card padding="lg" className="border-indigo-100 bg-gradient-to-br from-indigo-50/60 to-white">
+      <Card padding="lg" className="border-[#ccfbf1] bg-gradient-to-br from-teal-50/60 to-white">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-indigo-600" />
+              <Sparkles className="h-4 w-4 text-[#0f766e]" />
               <h2 className="text-sm font-bold text-slate-900">WePay AI Insights & WhatsApp Broadcast</h2>
             </div>
             {insights ? (
@@ -352,7 +352,7 @@ export const CollectionDetailsPage: React.FC = () => {
             <ul className="space-y-2">
               {insights.insights.slice(0, 3).map((insight) => (
                 <li key={insight} className="flex gap-2 text-xs leading-relaxed text-slate-700">
-                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600" />
+                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0f766e]" />
                   <span>{insight}</span>
                 </li>
               ))}

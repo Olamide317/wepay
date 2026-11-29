@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
@@ -7,12 +8,17 @@ interface ToastMessage {
   id: number;
   message: string;
   variant: ToastVariant;
+  action?: { label: string; to: string };
   visible: boolean;
   exiting: boolean;
 }
 
 interface ToastContextValue {
-  toast: (message: string, variant?: ToastVariant) => void;
+  toast: (
+    message: string,
+    variant?: ToastVariant,
+    action?: { label: string; to: string }
+  ) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
@@ -49,14 +55,21 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     timers.current.set(id, exitTimer);
   }, []);
 
-  const toast = useCallback((message: string, variant: ToastVariant = 'info') => {
+  const toast = useCallback((
+    message: string,
+    variant: ToastVariant = 'info',
+    action?: { label: string; to: string }
+  ) => {
     const key = JSON.stringify([variant, message]);
     if (activeKeys.current.has(key)) return;
 
     const id = ++nextId.current;
     activeKeys.current.add(key);
     keysById.current.set(id, key);
-    setMessages((current) => [...current, { id, message, variant, visible: false, exiting: false }]);
+    setMessages((current) => [
+      ...current,
+      { id, message, variant, action, visible: false, exiting: false },
+    ]);
     window.requestAnimationFrame(() => {
       setMessages((current) =>
         current.map((item) => (item.id === id ? { ...item, visible: true } : item))
@@ -101,6 +114,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             >
               <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p className="flex-1 text-sm font-medium leading-5">{item.message}</p>
+              {item.action && (
+                <Link
+                  to={item.action.to}
+                  className="shrink-0 text-sm font-semibold underline underline-offset-2"
+                >
+                  {item.action.label}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}

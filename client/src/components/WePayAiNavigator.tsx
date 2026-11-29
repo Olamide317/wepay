@@ -44,7 +44,7 @@ export const WePayAiNavigator: React.FC = () => {
         <div className="w-[min(360px,calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f766e] text-white">
                 <Bot className="h-4 w-4" />
               </span>
               <div>
@@ -64,7 +64,7 @@ export const WePayAiNavigator: React.FC = () => {
                 'How I go check who don pay?',
                 'Is payment safe?',
               ].map((chip) => (
-                <button key={chip} type="button" onClick={() => void ask(chip)} className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100">
+                <button key={chip} type="button" onClick={() => void ask(chip)} className="rounded-full border border-[#ccfbf1] bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-700 hover:bg-teal-100">
                   {chip}
                 </button>
               ))}
@@ -78,7 +78,7 @@ export const WePayAiNavigator: React.FC = () => {
                 key={`${action.route}-${action.label}`}
                 type="button"
                 onClick={() => navigate(action.route)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left text-xs font-semibold text-teal-700 hover:bg-teal-50"
               >
                 <span>{action.label}</span>
                 <span>→</span>
@@ -97,9 +97,9 @@ export const WePayAiNavigator: React.FC = () => {
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               placeholder="Ask WePay AI..."
-              className="h-9 flex-1 rounded-lg border border-slate-200 px-3 text-xs focus:border-indigo-600 focus:outline-none"
+              className="h-9 flex-1 rounded-lg border border-slate-200 px-3 text-xs focus:border-[#0f766e] focus:outline-none"
             />
-            <button type="submit" disabled={loading} className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white disabled:opacity-50">
+            <button type="submit" disabled={loading} className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f766e] text-white hover:bg-[#0d6962] active:scale-[0.97] disabled:opacity-50">
               <Send className="h-4 w-4" />
             </button>
           </form>
@@ -108,10 +108,12 @@ export const WePayAiNavigator: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex h-12 items-center gap-2 rounded-full bg-slate-950 px-4 text-sm font-semibold text-white shadow-xl hover:bg-slate-800"
+        aria-label="Ask WePay AI"
+        aria-expanded={open}
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white shadow-xl hover:bg-slate-800 sm:w-auto sm:gap-2 sm:px-4"
       >
         <Bot className="h-4 w-4" />
-        <span>Ask WePay AI</span>
+        <span className="hidden sm:inline">Ask WePay AI</span>
       </button>
     </div>
   );

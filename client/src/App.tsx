@@ -38,9 +38,9 @@ const FounderAdminGuard: React.FC = () => {
 
 export function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <ToastProvider>
           <WePayAiNavigator />
           <Routes>
             {/* Public marketing route */}
@@ -76,9 +76,9 @@ export function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </ToastProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

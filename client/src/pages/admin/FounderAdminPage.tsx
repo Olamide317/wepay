@@ -174,11 +174,11 @@ export const FounderAdminPage: React.FC = () => {
         </div>
       </header>
 
-      <Card padding="lg" className="border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-white">
+      <Card padding="lg" className="border-[#ccfbf1] bg-gradient-to-br from-teal-50/50 to-white">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-indigo-600" />
+              <Sparkles className="h-4 w-4 text-[#0f766e]" />
               <h2 className="text-sm font-bold text-slate-900">AI Anomaly & Fraud Radar</h2>
             </div>
             {radar ? (

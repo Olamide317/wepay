@@ -211,7 +211,7 @@ export const DashboardOverviewPage: React.FC = () => {
           <EmptyState
             icon={<FolderPlus className="h-6 w-6" />}
             title="Create your first WePay collection"
-            description="Launch a bill split pool, departmental dues link, or limited-stock pre-order page and start accepting Naira payments via Interswitch."
+            description="Launch a bill-split contribution pool, departmental dues link, or limited-stock pre-order page and start accepting Naira payments via Interswitch."
             actionLabel="Create Collection"
             onAction={() => navigate('/dashboard/create')}
           />

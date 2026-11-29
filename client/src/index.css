@@ -68,6 +68,15 @@
   transition: transform 280ms var(--ease-drawer);
 }
 
+.collection-feature-viewport {
+  container-type: inline-size;
+}
+
+.collection-feature-group {
+  box-sizing: border-box;
+  min-width: 100cqi;
+}
+
 .collection-feature-track {
   animation: collection-feature-marquee 20s linear infinite;
 }
@@ -119,6 +128,7 @@ th {
 
   .collection-feature-track {
     animation: none;
+    width: 100%;
   }
 
   .collection-feature-group[aria-hidden='true'] {
@@ -127,10 +137,11 @@ th {
 
   .collection-feature-group {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .collection-feature-card {
-    flex: 1;
+    flex: 0 1 auto;
     width: auto;
   }
 }

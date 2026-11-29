@@ -33,6 +33,61 @@ interface FormErrors {
   maxQuantityPerOrder?: string;
 }
 
+interface CollectionDraft {
+  aiPrompt: string;
+  type: CollectionType;
+  title: string;
+  description: string;
+  pricingRule: PricingRule;
+  amount: string;
+  targetAmount: string;
+  stockLimit: string;
+  maxQuantityPerOrder: string;
+  expiresAt: string;
+  passFeeToPayer: boolean;
+  customFields: CustomField[];
+}
+
+function readCollectionDraft(key: string): Partial<CollectionDraft> | null {
+  try {
+    const storedDraft = window.sessionStorage.getItem(key);
+    if (!storedDraft) return null;
+
+    const parsed: unknown = JSON.parse(storedDraft);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+
+    const draft = parsed as Record<string, unknown>;
+    return {
+      aiPrompt: typeof draft.aiPrompt === 'string' ? draft.aiPrompt : undefined,
+      type:
+        draft.type === 'POOL' || draft.type === 'OPEN' || draft.type === 'INVENTORY'
+          ? draft.type
+          : undefined,
+      title: typeof draft.title === 'string' ? draft.title : undefined,
+      description: typeof draft.description === 'string' ? draft.description : undefined,
+      pricingRule:
+        draft.pricingRule === 'FIXED' ||
+        draft.pricingRule === 'MINIMUM' ||
+        draft.pricingRule === 'FLEXIBLE'
+          ? draft.pricingRule
+          : undefined,
+      amount: typeof draft.amount === 'string' ? draft.amount : undefined,
+      targetAmount: typeof draft.targetAmount === 'string' ? draft.targetAmount : undefined,
+      stockLimit: typeof draft.stockLimit === 'string' ? draft.stockLimit : undefined,
+      maxQuantityPerOrder:
+        typeof draft.maxQuantityPerOrder === 'string' ? draft.maxQuantityPerOrder : undefined,
+      expiresAt: typeof draft.expiresAt === 'string' ? draft.expiresAt : undefined,
+      passFeeToPayer:
+        typeof draft.passFeeToPayer === 'boolean' ? draft.passFeeToPayer : undefined,
+      customFields: Array.isArray(draft.customFields)
+        ? (draft.customFields as CustomField[])
+        : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 const AI_PRESET_PROMPTS = [
   '100 NACOS dinner tickets at ₦5,000 with Matric Number',
   '₦10 live pitch demo pass (2 slots)',
@@ -47,6 +102,9 @@ export const CreateCollectionPage: React.FC = () => {
     requestedType === 'POOL' || requestedType === 'OPEN' || requestedType === 'INVENTORY'
       ? requestedType
       : 'POOL';
+  const draftStorageKey = `wepay:create-collection-draft:${organizer?._id ?? 'anonymous'}`;
+  const [savedDraft] = useState(() => readCollectionDraft(draftStorageKey));
+  const previousRequestedType = useRef(requestedType);
   const settlementBank = organizer?.settlementBank;
   const hasSettlementBank = Boolean(
     settlementBank?.bankCode &&
@@ -55,22 +113,24 @@ export const CreateCollectionPage: React.FC = () => {
       settlementBank?.accountName
   );
 
-  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiPrompt, setAiPrompt] = useState(savedDraft?.aiPrompt ?? '');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [aiAuditTips, setAiAuditTips] = useState<string[]>([]);
 
-  const [type, setType] = useState<CollectionType>(initialType);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [pricingRule, setPricingRule] = useState<PricingRule>('FIXED');
-  const [amount, setAmount] = useState('');
-  const [targetAmount, setTargetAmount] = useState('');
-  const [stockLimit, setStockLimit] = useState('');
-  const [maxQuantityPerOrder, setMaxQuantityPerOrder] = useState('5');
-  const [expiresAt, setExpiresAt] = useState('');
-  const [passFeeToPayer, setPassFeeToPayer] = useState(true);
-  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [type, setType] = useState<CollectionType>(savedDraft?.type ?? initialType);
+  const [title, setTitle] = useState(savedDraft?.title ?? '');
+  const [description, setDescription] = useState(savedDraft?.description ?? '');
+  const [pricingRule, setPricingRule] = useState<PricingRule>(savedDraft?.pricingRule ?? 'FIXED');
+  const [amount, setAmount] = useState(savedDraft?.amount ?? '');
+  const [targetAmount, setTargetAmount] = useState(savedDraft?.targetAmount ?? '');
+  const [stockLimit, setStockLimit] = useState(savedDraft?.stockLimit ?? '');
+  const [maxQuantityPerOrder, setMaxQuantityPerOrder] = useState(
+    savedDraft?.maxQuantityPerOrder ?? '5'
+  );
+  const [expiresAt, setExpiresAt] = useState(savedDraft?.expiresAt ?? '');
+  const [passFeeToPayer, setPassFeeToPayer] = useState(savedDraft?.passFeeToPayer ?? true);
+  const [customFields, setCustomFields] = useState<CustomField[]>(savedDraft?.customFields ?? []);
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -82,8 +142,47 @@ export const CreateCollectionPage: React.FC = () => {
   const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
-    setType(initialType);
-  }, [initialType]);
+    if (previousRequestedType.current !== requestedType) {
+      previousRequestedType.current = requestedType;
+      setType(initialType);
+    }
+  }, [initialType, requestedType]);
+
+  useEffect(() => {
+    const draft: CollectionDraft = {
+      aiPrompt,
+      type,
+      title,
+      description,
+      pricingRule,
+      amount,
+      targetAmount,
+      stockLimit,
+      maxQuantityPerOrder,
+      expiresAt,
+      passFeeToPayer,
+      customFields,
+    };
+    try {
+      window.sessionStorage.setItem(draftStorageKey, JSON.stringify(draft));
+    } catch {
+      // Keep the form usable when browser storage is unavailable.
+    }
+  }, [
+    aiPrompt,
+    amount,
+    customFields,
+    description,
+    draftStorageKey,
+    expiresAt,
+    maxQuantityPerOrder,
+    passFeeToPayer,
+    pricingRule,
+    stockLimit,
+    targetAmount,
+    title,
+    type,
+  ]);
 
   const handleGenerateWithAi = async (promptOverride?: string) => {
     const query = (promptOverride ?? aiPrompt).trim();
@@ -129,12 +228,12 @@ export const CreateCollectionPage: React.FC = () => {
   const validate = (): { message: string; fieldId: string } | null => {
     const next: FormErrors = {};
     if (!title.trim()) {
-      next.title = 'Collection title is required.';
+      next.title = 'Your collection has no title';
     } else if (title.trim().length < 3) {
       next.title = 'Collection title must be at least 3 characters.';
     }
     if (!description.trim()) {
-      next.description = 'Your description cannot be empty.';
+      next.description = 'Please fill the description field';
     } else if (description.trim().length < 10) {
       next.description = 'Your description must be at least 10 characters.';
     }
@@ -193,9 +292,10 @@ export const CreateCollectionPage: React.FC = () => {
 
     setSubmitError(null);
     if (!hasSettlementBank) {
-      setSubmitError(
-        'Bank details are required before you can create a collection. Add your settlement bank account first.'
-      );
+      toast('You need to fill bank details to create a collection', 'error', {
+        label: 'Fill bank details',
+        to: '/dashboard/profile',
+      });
       return;
     }
     const validationError = validate();
@@ -230,10 +330,16 @@ export const CreateCollectionPage: React.FC = () => {
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined,
       });
       toast('Collection created successfully.', 'success');
+      try {
+        window.sessionStorage.removeItem(draftStorageKey);
+      } catch {
+        // Keep collection creation successful when browser storage is unavailable.
+      }
       setCreatedCollection(collection);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Unable to create collection. Please try again.'
+      toast(
+        err instanceof Error ? err.message : 'Unable to create collection. Please try again.',
+        'error'
       );
     } finally {
       submissionInProgress.current = false;
@@ -293,20 +399,22 @@ export const CreateCollectionPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShareOpen(true)} fullWidth>
-                <Share2 className="h-4 w-4" />
-                <span>Share &amp; QR Code</span>
-              </Button>
-              <Link to={`/c/${createdCollection.slug}`} className="w-full">
-                <Button variant="outline" fullWidth>
-                  <ExternalLink className="h-4 w-4" />
-                  <span>Preview Public Page</span>
+            <div className="space-y-3 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Button variant="outline" onClick={() => setShareOpen(true)} fullWidth>
+                  <Share2 className="h-4 w-4" />
+                  <span>Share QR code</span>
                 </Button>
-              </Link>
-              <Link to={`/dashboard/collections/${createdCollection._id}`} className="w-full">
+                <Link to={`/c/${createdCollection.slug}`} className="w-full min-w-0">
+                  <Button variant="outline" fullWidth>
+                    <ExternalLink className="h-4 w-4" />
+                    <span>Preview Public Page</span>
+                  </Button>
+                </Link>
+              </div>
+              <Link to="/dashboard/collections" className="block w-full">
                 <Button fullWidth>
-                  <span>View Collection</span>
+                  <span>View current collections</span>
                 </Button>
               </Link>
             </div>
@@ -333,8 +441,8 @@ export const CreateCollectionPage: React.FC = () => {
       {!hasSettlementBank && (
         <AlertBanner
           variant="warning"
-          title="Settlement bank details required"
-          message="Add a valid settlement bank account before you can publish a collection or pool."
+          title="Bank details required"
+          message="Add a valid bank account before you can publish a collection or pool."
           action={
             <Link to="/dashboard/profile">
               <Button variant="outline" size="sm">
@@ -350,7 +458,7 @@ export const CreateCollectionPage: React.FC = () => {
         <div className="space-y-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#0f766e] text-white flex items-center justify-center shrink-0">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
@@ -446,13 +554,13 @@ export const CreateCollectionPage: React.FC = () => {
                     {
                       id: 'POOL',
                       title: 'SPLIT',
-                      desc: 'Assign structured obligations and track paid and unpaid participants toward a target.',
+                      desc: 'Create a split bill contribution pool with a fixed target and track how much has been been paid',
                       Icon: Users,
                     },
                     {
                       id: 'OPEN',
                       title: 'FLEXIBLE',
-                      desc: 'Accept community contributions of any amount toward a shared cause or due.',
+                      desc: 'Accept flexible communtiy payments of any amount toward cause or due',
                       Icon: Layers,
                     },
                     {
@@ -777,7 +885,6 @@ export const CreateCollectionPage: React.FC = () => {
                   fullWidth
                   size="lg"
                   loading={submitting}
-                  disabled={!hasSettlementBank}
                 >
                   {submitting ? 'Creating Collection...' : 'Create Collection'}
                 </Button>
