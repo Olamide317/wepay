@@ -45,10 +45,11 @@ export const OrganizerLayout: React.FC<OrganizerLayoutProps> = ({ requireAuth = 
   const navigate = useNavigate();
   const location = useLocation();
   const isFounder = Boolean(organizer?.isFounder || organizer?.role === 'SUPER_ADMIN');
+  const isWhiteWorkspace = location.pathname === '/' || location.pathname === '/dashboard';
 
   if (requireAuth && isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]">
+      <div className={`min-h-screen flex items-center justify-center ${isWhiteWorkspace ? 'bg-white' : 'bg-[#f8fafc]'}`}>
         <div className="text-sm text-slate-600 font-medium">Loading organizer workspace...</div>
       </div>
     );
@@ -71,7 +72,7 @@ export const OrganizerLayout: React.FC<OrganizerLayoutProps> = ({ requireAuth = 
     }`;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className={`min-h-screen flex ${isWhiteWorkspace ? 'bg-white' : 'bg-slate-50'}`}>
       {/* Desktop Sidebar */}
       <aside
         className={`desktop-sidebar hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30 ${

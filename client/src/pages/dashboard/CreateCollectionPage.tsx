@@ -33,8 +33,9 @@ interface FormErrors {
   maxQuantityPerOrder?: string;
 }
 
-interface CollectionFormDraft {
-  mode: CollectionType;
+interface CollectionDraft {
+  aiPrompt: string;
+  type: CollectionType;
   title: string;
   description: string;
   pricingRule: PricingRule;
@@ -42,14 +43,15 @@ interface CollectionFormDraft {
   targetAmount: string;
   stockLimit: string;
   maxQuantityPerOrder: string;
-  feeHandling: 'ABSORB' | 'PASS_TO_PAYER';
-  deadline: string;
+  expiresAt: string;
+  passFeeToPayer: boolean;
   customFields: CustomField[];
-  aiPrompt: string;
   aiAuditTips: string[];
 }
 
-const CREATE_COLLECTION_DRAFT_KEY = 'wepay_create_collection_draft';
+function isCollectionType(value: unknown): value is CollectionType {
+  return value === 'POOL' || value === 'OPEN' || value === 'INVENTORY';
+}
 
 function isStoredCustomField(value: unknown): value is CustomField {
   if (!value || typeof value !== 'object') return false;
@@ -66,6 +68,71 @@ function isStoredCustomField(value: unknown): value is CustomField {
   );
 }
 
+function readCollectionDraft(
+  key: string,
+  legacyKey: string
+): { draft: Partial<CollectionDraft> | null; hasError: boolean } {
+  try {
+    const storedDraft =
+      window.sessionStorage.getItem(key) ?? window.sessionStorage.getItem(legacyKey);
+    if (!storedDraft) return { draft: null, hasError: false };
+
+    const parsed: unknown = JSON.parse(storedDraft);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return { draft: null, hasError: true };
+    }
+
+    const draft = parsed as Record<string, unknown>;
+    const type = isCollectionType(draft.type)
+      ? draft.type
+      : isCollectionType(draft.mode)
+      ? draft.mode
+      : undefined;
+    const pricingRule =
+      draft.pricingRule === 'FIXED' ||
+      draft.pricingRule === 'MINIMUM' ||
+      draft.pricingRule === 'FLEXIBLE'
+        ? draft.pricingRule
+        : undefined;
+    const passFeeToPayer =
+      typeof draft.passFeeToPayer === 'boolean'
+        ? draft.passFeeToPayer
+        : draft.feeHandling === 'ABSORB' || draft.feeHandling === 'PASS_TO_PAYER'
+        ? draft.feeHandling === 'PASS_TO_PAYER'
+        : undefined;
+    return {
+      draft: {
+      aiPrompt: typeof draft.aiPrompt === 'string' ? draft.aiPrompt : undefined,
+      type,
+      title: typeof draft.title === 'string' ? draft.title : undefined,
+      description: typeof draft.description === 'string' ? draft.description : undefined,
+      pricingRule,
+      amount: typeof draft.amount === 'string' ? draft.amount : undefined,
+      targetAmount: typeof draft.targetAmount === 'string' ? draft.targetAmount : undefined,
+      stockLimit: typeof draft.stockLimit === 'string' ? draft.stockLimit : undefined,
+      maxQuantityPerOrder:
+        typeof draft.maxQuantityPerOrder === 'string' ? draft.maxQuantityPerOrder : undefined,
+      expiresAt:
+        typeof draft.expiresAt === 'string'
+          ? draft.expiresAt
+          : typeof draft.deadline === 'string'
+          ? draft.deadline
+          : undefined,
+      passFeeToPayer,
+      customFields: Array.isArray(draft.customFields)
+        ? draft.customFields.filter(isStoredCustomField)
+        : undefined,
+      aiAuditTips: Array.isArray(draft.aiAuditTips)
+        ? draft.aiAuditTips.filter((tip): tip is string => typeof tip === 'string')
+        : undefined,
+      },
+      hasError: false,
+    };
+  } catch {
+    return { draft: null, hasError: true };
+  }
+}
+
 const AI_PRESET_PROMPTS = [
   '₦10 live pitch demo pass (2 slots, organizer absorbs fee)',
   'Split ₦75,000 hostel Starlink bill among 5 roommates',
@@ -74,7 +141,6 @@ const AI_PRESET_PROMPTS = [
 export const CreateCollectionPage: React.FC = () => {
   const { organizer } = useAuth();
   const { toast } = useToast();
-  const [draftRestored, setDraftRestored] = useState(false);
   const storageErrorShown = useRef(false);
   const [searchParams] = useSearchParams();
   const requestedType = searchParams.get('type');
@@ -82,6 +148,12 @@ export const CreateCollectionPage: React.FC = () => {
     requestedType === 'POOL' || requestedType === 'OPEN' || requestedType === 'INVENTORY'
       ? requestedType
       : 'POOL';
+  const draftStorageKey = `wepay:create-collection-draft:${organizer?._id ?? 'anonymous'}`;
+  const [draftReadResult] = useState(() =>
+    readCollectionDraft(draftStorageKey, 'wepay_create_collection_draft')
+  );
+  const savedDraft = draftReadResult.draft;
+  const previousRequestedType = useRef(requestedType);
   const settlementBank = organizer?.settlementBank;
   const hasSettlementBank = Boolean(
     settlementBank?.bankCode &&
@@ -90,22 +162,24 @@ export const CreateCollectionPage: React.FC = () => {
       settlementBank?.accountName
   );
 
-  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiPrompt, setAiPrompt] = useState(savedDraft?.aiPrompt ?? '');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
-  const [aiAuditTips, setAiAuditTips] = useState<string[]>([]);
+  const [aiAuditTips, setAiAuditTips] = useState<string[]>(savedDraft?.aiAuditTips ?? []);
 
-  const [type, setType] = useState<CollectionType>(initialType);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [pricingRule, setPricingRule] = useState<PricingRule>('FIXED');
-  const [amount, setAmount] = useState('');
-  const [targetAmount, setTargetAmount] = useState('');
-  const [stockLimit, setStockLimit] = useState('');
-  const [maxQuantityPerOrder, setMaxQuantityPerOrder] = useState('5');
-  const [expiresAt, setExpiresAt] = useState('');
-  const [passFeeToPayer, setPassFeeToPayer] = useState(true);
-  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [type, setType] = useState<CollectionType>(savedDraft?.type ?? initialType);
+  const [title, setTitle] = useState(savedDraft?.title ?? '');
+  const [description, setDescription] = useState(savedDraft?.description ?? '');
+  const [pricingRule, setPricingRule] = useState<PricingRule>(savedDraft?.pricingRule ?? 'FIXED');
+  const [amount, setAmount] = useState(savedDraft?.amount ?? '');
+  const [targetAmount, setTargetAmount] = useState(savedDraft?.targetAmount ?? '');
+  const [stockLimit, setStockLimit] = useState(savedDraft?.stockLimit ?? '');
+  const [maxQuantityPerOrder, setMaxQuantityPerOrder] = useState(
+    savedDraft?.maxQuantityPerOrder ?? '5'
+  );
+  const [expiresAt, setExpiresAt] = useState(savedDraft?.expiresAt ?? '');
+  const [passFeeToPayer, setPassFeeToPayer] = useState(savedDraft?.passFeeToPayer ?? true);
+  const [customFields, setCustomFields] = useState<CustomField[]>(savedDraft?.customFields ?? []);
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -118,8 +192,8 @@ export const CreateCollectionPage: React.FC = () => {
 
   const persistDraft = (notifyStorageError = true): boolean => {
     try {
-      window.sessionStorage.setItem(CREATE_COLLECTION_DRAFT_KEY, JSON.stringify({
-        mode: type,
+      const draft: CollectionDraft = {
+        type,
         title,
         description,
         pricingRule,
@@ -127,12 +201,13 @@ export const CreateCollectionPage: React.FC = () => {
         targetAmount,
         stockLimit,
         maxQuantityPerOrder,
-        feeHandling: passFeeToPayer ? 'PASS_TO_PAYER' : 'ABSORB',
-        deadline: expiresAt,
+        passFeeToPayer,
+        expiresAt,
         customFields,
         aiPrompt,
         aiAuditTips,
-      } satisfies CollectionFormDraft));
+      };
+      window.sessionStorage.setItem(draftStorageKey, JSON.stringify(draft));
       return true;
     } catch {
       if (notifyStorageError && !storageErrorShown.current) {
@@ -144,39 +219,21 @@ export const CreateCollectionPage: React.FC = () => {
   };
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(CREATE_COLLECTION_DRAFT_KEY);
-      if (saved) {
-        const draft: Partial<CollectionFormDraft> = JSON.parse(saved);
-        if (draft.mode === 'POOL' || draft.mode === 'OPEN' || draft.mode === 'INVENTORY') setType(draft.mode);
-        if (typeof draft.title === 'string') setTitle(draft.title);
-        if (typeof draft.description === 'string') setDescription(draft.description);
-        if (draft.pricingRule === 'FIXED' || draft.pricingRule === 'MINIMUM' || draft.pricingRule === 'FLEXIBLE') {
-          setPricingRule(draft.pricingRule);
-        }
-        if (typeof draft.amount === 'string') setAmount(draft.amount);
-        if (typeof draft.targetAmount === 'string') setTargetAmount(draft.targetAmount);
-        if (typeof draft.stockLimit === 'string') setStockLimit(draft.stockLimit);
-        if (typeof draft.maxQuantityPerOrder === 'string') setMaxQuantityPerOrder(draft.maxQuantityPerOrder);
-        if (draft.feeHandling === 'ABSORB' || draft.feeHandling === 'PASS_TO_PAYER') {
-          setPassFeeToPayer(draft.feeHandling === 'PASS_TO_PAYER');
-        }
-        if (typeof draft.deadline === 'string') setExpiresAt(draft.deadline);
-        if (Array.isArray(draft.customFields)) setCustomFields(draft.customFields.filter(isStoredCustomField));
-        if (typeof draft.aiPrompt === 'string') setAiPrompt(draft.aiPrompt);
-        if (Array.isArray(draft.aiAuditTips)) setAiAuditTips(draft.aiAuditTips.filter((tip): tip is string => typeof tip === 'string'));
-      }
-    } catch {
+    if (draftReadResult.hasError) {
       toast('WePay could not restore your saved collection draft. You can continue entering your details here.', 'error');
-    } finally {
-      setDraftRestored(true);
     }
-  }, [toast]);
+  }, [draftReadResult.hasError, toast]);
 
   useEffect(() => {
-    if (draftRestored) persistDraft();
+    if (previousRequestedType.current !== requestedType) {
+      previousRequestedType.current = requestedType;
+      setType(initialType);
+    }
+  }, [initialType, requestedType]);
+
+  useEffect(() => {
+    persistDraft();
   }, [
-    draftRestored,
     type,
     title,
     description,
@@ -191,14 +248,6 @@ export const CreateCollectionPage: React.FC = () => {
     aiPrompt,
     aiAuditTips,
   ]);
-
-  useEffect(() => {
-    try {
-      if (!window.sessionStorage.getItem(CREATE_COLLECTION_DRAFT_KEY)) setType(initialType);
-    } catch {
-      setType(initialType);
-    }
-  }, [initialType]);
 
   const handleGenerateWithAi = async (promptOverride?: string) => {
     const query = (promptOverride ?? aiPrompt).trim();
@@ -251,12 +300,12 @@ export const CreateCollectionPage: React.FC = () => {
   const validate = (): FormErrors => {
     const next: FormErrors = {};
     if (!title.trim()) {
-      next.title = 'Collection title is required.';
+      next.title = 'Your collection has no title';
     } else if (title.trim().length < 3) {
       next.title = 'Collection title must be at least 3 characters.';
     }
     if (!description.trim()) {
-      next.description = 'Your description cannot be empty.';
+      next.description = 'Please fill the description field';
     } else if (description.trim().length < 10) {
       next.description = 'Your description must be at least 10 characters.';
     }
@@ -318,7 +367,13 @@ export const CreateCollectionPage: React.FC = () => {
         `Cannot publish yet: ${issueMessages.join('; ')}. ${
           draftSaved ? 'Your form draft is saved.' : 'Browser storage is unavailable; keep this page open to retain your input.'
         }`,
-        'error'
+        'error',
+        !hasSettlementBank
+          ? {
+              label: 'Add bank details',
+              to: '/dashboard/profile?returnTo=%2Fdashboard%2Fcreate',
+            }
+          : undefined
       );
       const fieldIds: Record<keyof FormErrors, string> = {
         title: 'collection-title',
@@ -365,16 +420,18 @@ export const CreateCollectionPage: React.FC = () => {
         customFields: orderedFields,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined,
       });
+      toast('Collection created successfully.', 'success');
       try {
-        window.sessionStorage.removeItem(CREATE_COLLECTION_DRAFT_KEY);
+        window.sessionStorage.removeItem(draftStorageKey);
+        window.sessionStorage.removeItem('wepay_create_collection_draft');
       } catch {
         toast('Your collection was created, but the saved draft could not be cleared from this tab.', 'info');
       }
-      toast('Collection created successfully.', 'success');
       setCreatedCollection(collection);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Unable to create collection. Please try again.'
+      toast(
+        err instanceof Error ? err.message : 'Unable to create collection. Please try again.',
+        'error'
       );
     } finally {
       submissionInProgress.current = false;
@@ -434,20 +491,22 @@ export const CreateCollectionPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShareOpen(true)} fullWidth>
-                <Share2 className="h-4 w-4" />
-                <span>Share &amp; QR Code</span>
-              </Button>
-              <Link to={`/c/${createdCollection.slug}`} className="w-full">
-                <Button variant="outline" fullWidth>
-                  <ExternalLink className="h-4 w-4" />
-                  <span>Preview Public Page</span>
+            <div className="space-y-3 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Button variant="outline" onClick={() => setShareOpen(true)} fullWidth>
+                  <Share2 className="h-4 w-4" />
+                  <span>Share QR code</span>
                 </Button>
-              </Link>
-              <Link to={`/dashboard/collections/${createdCollection._id}`} className="w-full">
+                <Link to={`/c/${createdCollection.slug}`} className="w-full min-w-0">
+                  <Button variant="outline" fullWidth>
+                    <ExternalLink className="h-4 w-4" />
+                    <span>Preview Public Page</span>
+                  </Button>
+                </Link>
+              </div>
+              <Link to="/dashboard/collections" className="block w-full">
                 <Button fullWidth>
-                  <span>View Collection</span>
+                  <span>View current collections</span>
                 </Button>
               </Link>
             </div>
@@ -475,7 +534,7 @@ export const CreateCollectionPage: React.FC = () => {
         <AlertBanner
           variant="warning"
           title="Settlement bank details required"
-          message="Add your bank account before you publish. Your collection draft will be here when you return."
+          message="Add a valid bank account before you publish. Your collection draft will be saved while you update your details."
           action={
             <Link
               id="settlement-bank-details-link"
@@ -495,7 +554,7 @@ export const CreateCollectionPage: React.FC = () => {
         <div className="space-y-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#0f766e] text-white flex items-center justify-center shrink-0">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>

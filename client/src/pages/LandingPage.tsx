@@ -6,6 +6,12 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { useAuth } from '../context/AuthContext';
 
+const HERO_FEATURES = [
+  { label: 'No contributor account required', Icon: CheckCircle2 },
+  { label: 'Interswitch Web Checkout', Icon: ShieldCheck },
+  { label: 'Instant QR receipts', Icon: Receipt },
+];
+
 export const LandingPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const [receiptCode, setReceiptCode] = useState('');
@@ -85,19 +91,31 @@ export const LandingPage: React.FC = () => {
                   </Button>
                 </Link>
               </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  No contributor account required
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  Interswitch Web Checkout
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Receipt className="h-3.5 w-3.5 text-emerald-600" />
-                  Instant QR receipts
-                </span>
+              <div className="w-full overflow-hidden pt-2">
+                <div className="collection-feature-viewport">
+                  <div className="collection-feature-track flex w-max">
+                    {[false, true].map((isDuplicate) => (
+                      <div
+                        key={String(isDuplicate)}
+                        className="collection-feature-group flex shrink-0 items-center justify-between gap-4 pr-4"
+                        role={isDuplicate ? undefined : 'list'}
+                        aria-label={isDuplicate ? undefined : 'WePay features'}
+                        aria-hidden={isDuplicate || undefined}
+                      >
+                        {HERO_FEATURES.map(({ label, Icon }) => (
+                          <span
+                            key={label}
+                            className="collection-feature-card inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm"
+                            role={isDuplicate ? undefined : 'listitem'}
+                          >
+                            <Icon className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

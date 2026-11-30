@@ -71,7 +71,7 @@ export const WePayAiNavigator: React.FC = () => {
                 'How I go check who don pay?',
                 'How much is the fee?',
               ].map((chip) => (
-                <button key={chip} type="button" onClick={() => void ask(chip)} className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100">
+                <button key={chip} type="button" onClick={() => void ask(chip)} className="rounded-full border border-[#ccfbf1] bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-700 hover:bg-teal-100">
                   {chip}
                 </button>
               ))}
@@ -122,10 +122,12 @@ export const WePayAiNavigator: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex h-12 items-center gap-2 rounded-full bg-slate-950 px-4 text-sm font-semibold text-white shadow-xl hover:bg-slate-800"
+        aria-label="Ask WePay AI"
+        aria-expanded={open}
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white shadow-xl hover:bg-slate-800 sm:w-auto sm:gap-2 sm:px-4"
       >
         <Bot className="h-4 w-4" />
-        <span>Ask WePay AI</span>
+        <span className="hidden sm:inline">Ask WePay AI</span>
       </button>
     </div>
   );
