@@ -47,6 +47,8 @@ export const CollectionDetailsPage: React.FC = () => {
     whatsappBroadcast: string;
     urgencyLevel: 'LOW' | 'MEDIUM' | 'HIGH';
   } | null>(null);
+  const [insightsBroadcastCopied, setInsightsBroadcastCopied] = useState(false);
+  const [reminderGenerating, setReminderGenerating] = useState(false);
   const [broadcastCopied, setBroadcastCopied] = useState(false);
 
   const load = async () => {
@@ -153,10 +155,28 @@ export const CollectionDetailsPage: React.FC = () => {
     if (!insights?.whatsappBroadcast) return;
     try {
       await navigator.clipboard.writeText(insights.whatsappBroadcast);
+      setInsightsBroadcastCopied(true);
+      window.setTimeout(() => setInsightsBroadcastCopied(false), 2000);
+    } catch {
+      setInsightsBroadcastCopied(false);
+    }
+  };
+
+  const handleGenerateAndCopyReminder = async () => {
+    setReminderGenerating(true);
+    setError(null);
+    try {
+      const result = await wepayService.getCollectionAiInsights(collection._id);
+      const reminder = result.analysis.whatsappBroadcast?.trim();
+      if (!reminder) throw new Error('WePay AI did not return a WhatsApp reminder.');
+      await navigator.clipboard.writeText(reminder);
       setBroadcastCopied(true);
       window.setTimeout(() => setBroadcastCopied(false), 2000);
-    } catch {
+    } catch (insightError) {
       setBroadcastCopied(false);
+      setError(insightError instanceof Error ? insightError.message : 'Unable to generate and copy a WhatsApp reminder.');
+    } finally {
+      setReminderGenerating(false);
     }
   };
 
@@ -183,6 +203,15 @@ export const CollectionDetailsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleGenerateAndCopyReminder()}
+            loading={reminderGenerating}
+          >
+            {!reminderGenerating && (broadcastCopied ? <Check className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />)}
+            <span>{broadcastCopied ? 'Reminder Copied' : 'AI WhatsApp Reminder'}</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
             <Share2 className="h-4 w-4" />
             <span>Share</span>
@@ -366,8 +395,8 @@ export const CollectionDetailsPage: React.FC = () => {
                 className="mt-3"
                 onClick={() => void handleCopyBroadcast()}
               >
-                {broadcastCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{broadcastCopied ? 'Copied' : 'Copy WhatsApp Reminder'}</span>
+                {insightsBroadcastCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{insightsBroadcastCopied ? 'Copied' : 'Copy WhatsApp Reminder'}</span>
               </Button>
             </div>
           </div>

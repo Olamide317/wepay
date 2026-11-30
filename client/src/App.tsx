@@ -55,26 +55,26 @@ export function App() {
             <Route path="/u/:handle" element={<OrganizerHubPage />} />
             <Route path="/receipt/:code" element={<ReceiptPage />} />
 
-          <Route element={<FounderAdminGuard />}>
-            <Route path="/admin" element={<OrganizerLayout />}>
-              <Route index element={<FounderAdminPage />} />
+            <Route element={<FounderAdminGuard />}>
+              <Route path="/admin" element={<OrganizerLayout />}>
+                <Route index element={<FounderAdminPage />} />
+              </Route>
             </Route>
-          </Route>
 
-          {/* Organizer Protected Routes */}
-          <Route path="/dashboard" element={<OrganizerLayout />}>
-            <Route index element={<DashboardOverviewPage />} />
-            <Route path="overview" element={<Navigate to="/" replace />} />
-            <Route path="collections" element={<MyCollectionsPage />} />
-            <Route path="create" element={<CreateCollectionPage />} />
-            <Route path="collections/:id" element={<CollectionDetailsPage />} />
-            <Route path="collections/:id/ledger" element={<CollectionLedgerPage />} />
-            <Route path="transactions" element={<AllTransactionsPage />} />
-            <Route path="profile" element={<ProfilePage />} />
-          </Route>
+            {/* Organizer Protected Routes */}
+            <Route path="/dashboard" element={<OrganizerLayout />}>
+              <Route index element={<DashboardOverviewPage />} />
+              <Route path="overview" element={<Navigate to="/" replace />} />
+              <Route path="collections" element={<MyCollectionsPage />} />
+              <Route path="create" element={<CreateCollectionPage />} />
+              <Route path="collections/:id" element={<CollectionDetailsPage />} />
+              <Route path="collections/:id/ledger" element={<CollectionLedgerPage />} />
+              <Route path="transactions" element={<AllTransactionsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </ToastProvider>
       </BrowserRouter>
